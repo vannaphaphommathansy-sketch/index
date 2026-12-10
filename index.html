@@ -70,6 +70,19 @@ select,input,textarea{width:100%;font:inherit;font-size:15px;padding:11px 13px;b
 textarea{min-height:150px;resize:vertical}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .status{font-size:14px;color:var(--brand);min-height:20px;margin-top:10px}
+[hidden]{display:none!important}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.list{display:grid;gap:14px}
+.post .date,.gb .date{font-size:13px;color:var(--muted)}
+.post h3{margin:2px 0 6px;font-size:19px;color:var(--deep)}
+.post p{white-space:pre-wrap;color:var(--muted);font-size:15.5px;margin:0}
+.gb{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.gb b{color:var(--deep)}
+.gb p{margin:4px 0 0;font-size:15.5px;color:var(--muted);white-space:pre-wrap}
+.gbform{display:grid;gap:4px;margin-top:24px;max-width:520px}
+.gbform textarea{min-height:90px}
+.empty{color:var(--muted);font-size:15px}
+.visits{margin:6px 0 0}
 @media (max-width:560px){.nav a.link{display:none}.hero{padding:56px 0 48px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -129,25 +142,43 @@ textarea{min-height:150px;resize:vertical}
       <div class="card"><h3>Languages</h3><p>Lao (native), English (fluent), Thai (fluent).</p></div>
     </div>
   </section>
+  <section id="projects" hidden>
+    <h2>Projects</h2>
+    <div class="grid" id="projectList"></div>
+  </section>
 
-  <section>
-    <div class="cta">
-      <h2>Let’s work together</h2>
-      <p>Based in London for 2026–2027. Open to conversations about digital government, data governance and regional ICT cooperation.</p>
-      <button class="btn" id="open2">Contact me</button>
+  <section id="articles" hidden>
+    <h2>Articles</h2>
+    <div class="list" id="postList"></div>
+  </section>
+
+  <section id="guestbook">
+    <h2>Guestbook</h2>
+    <div class="list" id="gbList"><p class="empty">Be the first to leave a note.</p></div>
+    <div class="gbform">
+      <label for="gbName">Your name</label>
+      <input id="gbName" maxlength="60" autocomplete="name">
+      <label for="gbText">Your note</label>
+      <textarea id="gbText" maxlength="500"></textarea>
+      <input class="hp" id="gbWeb" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div><button class="btn" id="gbSend" type="button">Sign guestbook</button></div>
+      <div class="status" id="gbStatus" role="status"></div>
     </div>
   </section>
 </main>
 
-<footer>© 2026 Vannapha Phommathansy</footer>
+<footer>© 2026 Vannapha Phommathansy<p class="visits" id="visits" hidden></p></footer>
 
 <dialog id="dlg" aria-labelledby="dt">
   <h2 id="dt">Send a message</h2>
-  <p class="sub">The text below is a sample. Edit it, then open it in your email app.</p>
-  <label for="to">Send to</label>
+  <p class="sub">The text below is a sample. Edit it, then send it. Your message is saved and I can read it later.</p>
+  <label for="to">If you use your email app, send to</label>
   <select id="to"><option value="vp8183f@gre.ac.uk">University email: vp8183f@gre.ac.uk</option><option value="vannapha@mtc.gov.la">Work email: vannapha@mtc.gov.la</option></select>
   <label for="nm">Your name</label>
-  <input id="nm" value="Sample Name">
+  <input id="nm" value="Sample Name" maxlength="100">
+  <label for="em">Your email</label>
+  <input id="em" type="email" placeholder="you@example.com" maxlength="200" autocomplete="email">
+  <input class="hp" id="cWeb" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label for="msg">Message</label>
   <textarea id="msg">Hello Vannapha,
 
@@ -156,7 +187,8 @@ I’d like to talk with you about a possible collaboration on digital government
 Thank you,
 Sample Name</textarea>
   <div class="acts">
-    <a class="btn" id="mail" href="#">Open in email app</a>
+    <button class="btn" id="send" type="button">Send message</button>
+    <a class="btn ghost" id="mail" href="#">Open in email app</a>
     <button class="btn ghost" id="copy" type="button">Copy message</button>
     <button class="btn ghost" id="close" type="button">Close</button>
   </div>
@@ -173,7 +205,6 @@ Sample Name</textarea>
   }
   function open(){link();st.textContent='';d.showModal();}
   document.getElementById('open').onclick=open;
-  document.getElementById('open2').onclick=open;
   document.getElementById('close').onclick=function(){d.close();};
   msg.oninput=link;nm.oninput=link;to.onchange=link;
   d.addEventListener('click',function(e){if(e.target===d)d.close();});
@@ -183,6 +214,87 @@ Sample Name</textarea>
       (navigator.clipboard?navigator.clipboard.writeText(msg.value):Promise.reject()).then(function(){st.textContent='Copied.';},function(){document.execCommand('copy');st.textContent='Copied.';});
     }catch(e){st.textContent='Select the text and copy it manually.';}
   };
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  var SUPABASE_URL='https://tjsddjdczvjnvsjgmmrh.supabase.co';
+  var SUPABASE_KEY='sb_publishable_U2MFJKpN0mmFPVRlN8992Q_1SyRLXIp';
+  function $(id){return document.getElementById(id);}
+  if(!window.supabase){ $('send').addEventListener('click',function(){ $('st').textContent='Could not connect. Please use “Open in email app”.'; }); return; }
+  var db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  var fmt=function(d){ try{return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return '';} };
+  function el(tag,cls,text){var n=document.createElement(tag); if(cls)n.className=cls; if(text!=null)n.textContent=text; return n;}
+
+  /* Visitor counter */
+  db.rpc('add_visit').then(function(r){
+    if(!r.error && r.data!=null){ var v=$('visits'); v.textContent=Number(r.data).toLocaleString('en-GB')+' visits'; v.hidden=false; }
+  });
+
+  /* Projects */
+  db.from('projects').select('*').order('sort_order',{ascending:true}).order('year',{ascending:false}).then(function(r){
+    if(r.error||!r.data||!r.data.length) return;
+    var box=$('projectList'); box.textContent='';
+    r.data.forEach(function(p){
+      var c=el('div','card'); c.appendChild(el('h3',null,p.title));
+      c.appendChild(el('p',null,(p.year?p.year+'. ':'')+(p.description||'')));
+      box.appendChild(c);
+    });
+    $('projects').hidden=false;
+  });
+
+  /* Articles */
+  db.from('posts').select('*').order('created_at',{ascending:false}).limit(10).then(function(r){
+    if(r.error||!r.data||!r.data.length) return;
+    var box=$('postList'); box.textContent='';
+    r.data.forEach(function(p){
+      var a=el('article','card post'); a.appendChild(el('div','date',fmt(p.created_at)));
+      a.appendChild(el('h3',null,p.title)); a.appendChild(el('p',null,p.body));
+      box.appendChild(a);
+    });
+    $('articles').hidden=false;
+  });
+
+  /* Guestbook */
+  function loadGb(){
+    db.from('guestbook').select('name,comment,created_at').order('created_at',{ascending:false}).limit(50).then(function(r){
+      if(r.error||!r.data||!r.data.length) return;
+      var box=$('gbList'); box.textContent='';
+      r.data.forEach(function(g){
+        var d=el('div','gb'); d.appendChild(el('b',null,g.name)); d.appendChild(document.createTextNode(' '));
+        d.appendChild(el('span','date',fmt(g.created_at))); d.appendChild(el('p',null,g.comment)); box.appendChild(d);
+      });
+    });
+  }
+  loadGb();
+  $('gbSend').addEventListener('click',function(){
+    var st=$('gbStatus'), n=$('gbName').value.trim(), t=$('gbText').value.trim();
+    if($('gbWeb').value) return;
+    if(!n||!t){ st.textContent='Please enter your name and a note.'; return; }
+    var b=$('gbSend'); b.disabled=true; st.textContent='Sending…';
+    db.from('guestbook').insert({name:n,comment:t}).then(function(r){
+      b.disabled=false;
+      if(r.error){ st.textContent='Sorry, your note could not be sent. Please try again later.'; return; }
+      $('gbName').value=''; $('gbText').value='';
+      st.textContent='Thank you! Your note will appear after it is approved.';
+    });
+  });
+
+  /* Contact form */
+  $('send').addEventListener('click',function(){
+    var st=$('st'), n=$('nm').value.trim(), e=$('em').value.trim(), m=$('msg').value.trim();
+    if($('cWeb').value) return;
+    if(!n||!m){ st.textContent='Please enter your name and a message.'; return; }
+    if(e.indexOf('@')<1||e.indexOf('.')<0){ st.textContent='Please enter a valid email so I can reply.'; return; }
+    var b=$('send'); b.disabled=true; st.textContent='Sending…';
+    db.from('messages').insert({name:n,email:e,message:m}).then(function(r){
+      b.disabled=false;
+      if(r.error){ st.textContent='Sorry, the message could not be sent. Please use “Open in email app”.'; return; }
+      st.textContent='Message sent. Thank you!';
+    });
+  });
 })();
 </script>
 </body>
